@@ -23,13 +23,12 @@ import { tocaMedirse } from '../utils/medidas.js'
 import { semanaDelCiclo } from '../utils/ciclos.js'
 import { obtenerPlan } from '../data/planes.js'
 import {
-  DIAS_SEMANA,
   obtenerNombreDiaHoy,
-  obtenerFechaDeDiaEstaSemana,
   obtenerFechaHoyISO,
   calcularRacha,
   diasConRutina,
   proximoDiaConRutina,
+  semanaDelAlumno,
   textoFechaCorta,
   textoFechaLarga,
 } from '../utils/dias.js'
@@ -274,12 +273,7 @@ export default function Home() {
   const duracionCalentamiento = textoDuracionCalentamiento(rutinaHoy?.calentamiento)
 
   const fechasConSesion = new Set(sesiones.map((sesion) => sesion.fecha))
-  const dias = DIAS_SEMANA.map((dia) => {
-    if (!calendario[dia]?.rutina_id) return { dia, cumplido: null }
-    return { dia, cumplido: fechasConSesion.has(obtenerFechaDeDiaEstaSemana(dia)) }
-  })
-  const diasConEntrenamiento = dias.filter((item) => item.cumplido !== null).length
-  const diasCumplidos = dias.filter((item) => item.cumplido === true).length
+  const semana = semanaDelAlumno(calendario, fechasConSesion)
   const entrenoHoy = fechasConSesion.has(hoy)
   const racha = calcularRacha(
     sesiones.map((sesion) => sesion.fecha),
@@ -442,7 +436,7 @@ export default function Home() {
             texto="Te va a aparecer acá apenas esté lista. Mientras tanto, completá tus datos para que te conozca mejor."
             accion={{ texto: 'Completar mis datos', to: '/mis-datos' }}
           />
-        ) : diasConEntrenamiento === 0 ? (
+        ) : semana.total === 0 ? (
           <TarjetaMensaje
             titulo="Elegí qué entrenar hoy"
             texto="Tu profe todavía no te asignó días. Entrá a tus rutinas y elegí una."
@@ -477,12 +471,12 @@ export default function Home() {
         <RachaSemanas racha={racha} />
       )}
 
-      {diasConEntrenamiento > 0 && (
+      {semana.total > 0 && (
         <section className="inicio-semana">
           <p className="seccion-etiqueta">
-            Esta semana · {diasCumplidos} de {diasConEntrenamiento}
+            Esta semana · {semana.hechos} de {semana.total}
           </p>
-          <WeekDots dias={dias} diaHoy={diaHoy} />
+          <WeekDots dias={semana.dias} diaHoy={diaHoy} />
         </section>
       )}
 

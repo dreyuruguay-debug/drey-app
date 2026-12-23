@@ -1,7 +1,13 @@
 // Pruebas de lo nuevo del alumno (la racha de semanas, los avisos del
 // Inicio) y de cómo arranca la pantalla de entrenar.
 import { describe, expect, it } from 'vitest'
-import { calcularRacha, diasConRutina, sumarDias } from '../src/utils/dias.js'
+import {
+  calcularRacha,
+  diasConRutina,
+  obtenerFechaDeDiaEstaSemana,
+  semanaDelAlumno,
+  sumarDias,
+} from '../src/utils/dias.js'
 import { RECORD_PESO, RECORD_REPS, RECORD_TONELAJE } from '../src/utils/records.js'
 import { prepararEntrenamiento } from '../src/utils/pantallaEntrenar.js'
 import { armarAvisosInicio, avisosVisibles, HORAS_SILENCIO } from '../src/utils/avisosInicio.js'
@@ -215,5 +221,33 @@ describe('período de las gráficas', () => {
     ])
     expect(filtrarPorPeriodo(filas, '3-meses', hoy)).toHaveLength(4)
     expect(filtrarPorPeriodo(filas, 'todo', hoy)).toHaveLength(5)
+  })
+})
+
+describe('la semana del Inicio', () => {
+  const calendario = {
+    Lunes: { rutina_id: 'r1' },
+    Miércoles: { rutina_id: 'r1' },
+    Viernes: { rutina_id: 'r1' },
+  }
+  const entrenando = (...dias) =>
+    semanaDelAlumno(calendario, new Set(dias.map(obtenerFechaDeDiaEstaSemana)))
+
+  it('entrenar otro día del que tocaba también cuenta', () => {
+    const semana = entrenando('Martes', 'Miércoles')
+    expect(semana).toMatchObject({ hechos: 2, total: 3 })
+    expect(semana.dias.map((item) => item.cumplido)).toEqual([
+      false,
+      true,
+      true,
+      null,
+      false,
+      null,
+      null,
+    ])
+  })
+
+  it('entrenar de más no pasa del total', () => {
+    expect(entrenando('Lunes', 'Martes', 'Jueves', 'Sábado')).toMatchObject({ hechos: 3, total: 3 })
   })
 })

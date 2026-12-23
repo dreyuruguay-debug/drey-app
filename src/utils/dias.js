@@ -190,3 +190,21 @@ export function proximoDiaConRutina(calendario, diaHoy) {
 export function abreviaturaDia(dia) {
   return dia.slice(0, 3)
 }
+
+// La semana del alumno, para los puntos del Inicio (components/WeekDots.jsx).
+// Cuenta cada día que entrenó, aunque no sea el que le asignó el profe: si
+// le tocaba el lunes y fue el martes, el martes queda hecho y suma 1. Es el
+// mismo criterio que la racha (calcularRacha).
+//   calendario: { Lunes: { rutina_id }, ... }. fechas: Set de "YYYY-MM-DD".
+// Devuelve { dias: [{ dia, cumplido }], hechos, total }
+//   cumplido: true (entrenó), false (le tocaba) o null (descanso).
+//   hechos: nunca más que total, los días que tiene asignados.
+export function semanaDelAlumno(calendario, fechas) {
+  const dias = DIAS_SEMANA.map((dia) => {
+    if (fechas.has(obtenerFechaDeDiaEstaSemana(dia))) return { dia, cumplido: true }
+    return { dia, cumplido: calendario[dia]?.rutina_id ? false : null }
+  })
+  const total = diasConRutina(calendario)
+  const entrenados = dias.filter((item) => item.cumplido).length
+  return { dias, hechos: Math.min(entrenados, total), total }
+}
