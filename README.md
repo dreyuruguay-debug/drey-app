@@ -481,6 +481,38 @@ subirlas. Ficha del cliente → Rutinas → "Rutinas en Excel"
 - **`.gitignore`** (claves, `node_modules`, `dist`) y **`.env.example`**
   (modelo de las variables, sin claves).
 
+## Entrenamiento funcional: AMRAP, EMOM y TABATA (SQL 045, diciembre 2026)
+
+Una rutina (o plantilla) puede ser **en sala** (musculación, como siempre) o
+**funcional**. Se elige en el primer paso de "Nueva rutina" y no se cambia
+después (`rutinas.tipo` / `plantillas.tipo`).
+
+- **Profe**: Tipo → Nombre → Armar rutina (sin grupos musculares). Se agregan
+  uno o varios bloques: **AMRAP** (minutos y ejercicios con sus reps o
+  segundos), **EMOM** (minutos y en qué minuto de la vuelta va cada
+  ejercicio; puede haber más de uno por minuto) y **TABATA** (trabajo,
+  descanso y rondas; con varios ejercicios se alternan, uno por ronda). Peso y
+  nota opcionales. Mover, duplicar, copiar a otros alumnos, plantillas, días,
+  calentamiento, pausa entre bloques y vuelta a la calma: igual que en sala.
+  No tienen ciclo por semanas ni van en la planilla de Excel.
+- **Alumno**: cada bloque con su reloj (10 segundos para prepararse, sonido y
+  vibración en los últimos 3 segundos y en cada cambio), "+1 ronda" en AMRAP,
+  qué toca ahora y qué sigue en EMOM y TABATA, y al terminar el resultado
+  (rondas + reps, minutos o rondas), que se puede corregir. "La vez pasada"
+  muestra lo que hizo en ese mismo bloque. Pausa, seguir el mismo día y
+  guardar sin señal: igual que en sala.
+- **Cómo se guarda**: los bloques, en `rutina_ejercicios` (una fila por
+  ejercicio, con `metodo`, `grupo` y `config`). El resultado, en
+  `sesiones.detalle`, un elemento por bloque con `tipo: 'funcional'`. Cuenta
+  para la semana y la racha; no suma en récords ni gráficas de cargas.
+- **Dónde está**: `src/data/funcional.js` (modalidades),
+  `src/utils/bloqueFuncional.js` (armar y guardar bloques),
+  `src/utils/entrenarFuncional.js` (relojes y resultados),
+  `src/components/funcional/` (pantallas) y
+  `src/styles/partes/30-entrenamiento-funcional.css`. Pruebas:
+  `pruebas/funcional.test.js`. Para sumar otra modalidad: agregarla en
+  `funcional.js` y decir cómo es su reloj en `tramosDeBloque()`.
+
 ## Entrega de noviembre: alumno, profe, gimnasio, Admin y SQL 044
 
 **Alumno**

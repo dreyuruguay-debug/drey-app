@@ -14,7 +14,9 @@ export const ORIGENES = {
 
 // Datos generales de una rutina o plantilla (los que se copian al pasar
 // de una a otra con "Usar plantilla" / "Guardar como plantilla").
+// "tipo": sala o funcional (SQL 045, data/funcional.js).
 export const CAMPOS_RUTINA = [
+  'tipo',
   'nombre',
   'patron',
   'musculos',

@@ -1,7 +1,10 @@
+import { esModalidadFuncional } from '../data/funcional.js'
 import { obtenerMetodo } from '../data/metodos.js'
+import { nombreDeBloque, textoDeEjercicioConMinuto } from '../utils/bloqueFuncional.js'
 import { tituloDeBloque } from '../utils/bloques.js'
 import { textoDescanso } from '../utils/formatos.js'
 import { textoSeriesCalentamiento } from '../utils/seriesCalentamiento.js'
+import Icono from './Icono.jsx'
 import InfoMetodo from './InfoMetodo.jsx'
 import ObjetivoEjercicio from './ObjetivoEjercicio.jsx'
 
@@ -9,6 +12,9 @@ import ObjetivoEjercicio from './ObjetivoEjercicio.jsx'
 // rutina del cliente (mismo título, mismos ejercicios y mismos datos),
 // pero con los controles para subirlo, bajarlo, editarlo, duplicarlo o
 // quitarlo.
+//
+// Los bloques funcionales (AMRAP, EMOM, TABATA) muestran su duración en el
+// título y, en cada ejercicio, lo que se hace en esa modalidad.
 //
 // idsArchivados: ejercicios archivados en la biblioteca (supabase/sql/024).
 // Siguen en la rutina, con la etiqueta "Archivado" al lado del nombre.
@@ -29,16 +35,19 @@ export default function BloqueProfe({
   onEditarCalentamiento,
 }) {
   const metodo = obtenerMetodo(bloque.metodo)
+  const funcional = esModalidadFuncional(bloque.metodo)
   const instruccion = metodo.instruccion(bloque.config || {})
   const esGrupo = bloque.items.length > 1
   const ultimo = bloque.items[bloque.items.length - 1].item
-  const descanso = textoDescanso(ultimo)
+  const descanso = funcional ? '' : textoDescanso(ultimo)
 
   return (
     <div className={esGrupo ? 'bloque-profe bloque-grupo' : 'bloque-profe'}>
       <div className="bloque-cabecera bloque-profe-cabecera">
         <div className="bloque-cabecera-titulo">
-          <span>{tituloDeBloque(bloque)}</span>
+          <span>
+            {funcional ? `${bloque.numero}. ${nombreDeBloque(bloque)}` : tituloDeBloque(bloque)}
+          </span>
           <InfoMetodo metodoId={bloque.metodo} />
         </div>
         <div className="editor-ejercicio-acciones">
@@ -81,7 +90,11 @@ export default function BloqueProfe({
               <span className="estado-chip estado-alerta estado-chip-chico">Archivado</span>
             )}
           </div>
-          <ObjetivoEjercicio ejercicio={item} semanasCiclo={semanasCiclo} />
+          {funcional ? (
+            <ObjetivoFuncional item={item} posicion={posicion} />
+          ) : (
+            <ObjetivoEjercicio ejercicio={item} semanasCiclo={semanasCiclo} />
+          )}
           {onEditarCalentamiento && (
             <button
               type="button"
@@ -106,5 +119,19 @@ export default function BloqueProfe({
         </p>
       )}
     </div>
+  )
+}
+
+function ObjetivoFuncional({ item, posicion }) {
+  const texto = textoDeEjercicioConMinuto(item, posicion)
+  return (
+    <>
+      {texto && <p className="ejercicio-objetivo">{texto}</p>}
+      {item.notas && (
+        <p className="ejercicio-notas">
+          <Icono nombre="nota" /> {item.notas}
+        </p>
+      )}
+    </>
   )
 }

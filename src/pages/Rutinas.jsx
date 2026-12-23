@@ -103,7 +103,7 @@ export default function Rutinas() {
                           : aMedias.pausado
                             ? 'En pausa'
                             : 'En curso'}{' '}
-                        · {aMedias.seriesHechas} de {aMedias.seriesTotales} series
+                        · {aMedias.seriesHechas} de {aMedias.seriesTotales} {aMedias.unidad}
                       </span>
                     ) : (
                       esHoy && <span className="hoy-etiqueta">Hoy</span>

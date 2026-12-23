@@ -34,6 +34,7 @@ import {
   textoFechaLarga,
 } from '../utils/dias.js'
 import { estimarMinutos, formatearReloj } from '../utils/entrenamiento.js'
+import { minutosDeRutinaFuncional, sonEjerciciosFuncionales } from '../utils/bloqueFuncional.js'
 import { textoDuracionCalentamiento } from '../utils/calentamiento.js'
 import {
   borrarEnCurso,
@@ -225,6 +226,10 @@ export default function Home() {
     setEnCursoCancelados((cantidad) => cantidad + 1)
     mostrarAviso('Entrenamiento cancelado: no se guardó nada')
   }
+  // Los minutos de la rutina de hoy: de sala o funcional.
+  const minutosDeHoy = sonEjerciciosFuncionales(ejerciciosHoy)
+    ? minutosDeRutinaFuncional(rutinaHoy, ejerciciosHoy)
+    : estimarMinutos(rutinaHoy, ejerciciosHoy)
   // "15 min" si todas las actividades del calentamiento tienen tiempo.
   const duracionCalentamiento = textoDuracionCalentamiento(rutinaHoy?.calentamiento)
 
@@ -349,7 +354,7 @@ export default function Home() {
               )}
               {ejerciciosHoy.length > 0 && (
                 <span className="chip chip-dato">
-                  ~{estimarMinutos(rutinaHoy, ejerciciosHoy)} min
+                  ~{minutosDeHoy} min
                 </span>
               )}
               {rutinaHoy.calentamiento?.length > 0 && (
@@ -483,7 +488,7 @@ function TarjetaEnCurso({ rutinaId, datos, nombre, onCancelar }) {
           <Icono nombre="reloj" /> {formatearReloj(resumen.segundos)}
         </span>
         <span className="chip chip-dato">
-          {resumen.seriesHechas} de {resumen.seriesTotales} series
+          {resumen.seriesHechas} de {resumen.seriesTotales} {resumen.unidad}
         </span>
       </div>
       <Link to={`/rutinas/${rutinaId}`} className="boton-principal boton-grande boton-seguir">

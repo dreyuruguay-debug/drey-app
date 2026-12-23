@@ -7,6 +7,7 @@ import {
   crearRutina,
   sincronizarEjercicios,
 } from './rutinas.js'
+import { esRutinaFuncional } from '../data/funcional.js'
 import { planDeGuardado } from '../utils/programa.js'
 import { normalizarTexto } from '../utils/texto.js'
 
@@ -19,7 +20,8 @@ const SELECT_EJERCICIOS =
   '*, ejercicios(nombre, grupo_muscular, categorias, imagen_url, video_url, archivado_en)'
 
 // El cliente y sus rutinas con los ejercicios de cada una:
-// { cliente, actuales: [{ rutina, ejercicios }], error }.
+// { cliente, actuales: [{ rutina, ejercicios }], error }. Las rutinas
+// funcionales no van: la planilla es de series, repeticiones y pesos.
 export async function cargarRutinasParaPlanilla(clienteId) {
   const [{ data: cliente, error: errorCliente }, { data: rutinas, error: errorRutinas }] =
     await Promise.all([
@@ -29,7 +31,8 @@ export async function cargarRutinasParaPlanilla(clienteId) {
   if (errorCliente || errorRutinas) {
     return { cliente: null, actuales: [], error: errorCliente || errorRutinas }
   }
-  const ids = (rutinas || []).map((rutina) => rutina.id)
+  const deSala = (rutinas || []).filter((rutina) => !esRutinaFuncional(rutina))
+  const ids = deSala.map((rutina) => rutina.id)
   let filas = []
   if (ids.length) {
     const { data, error } = await traerTodasLasFilas(() =>
@@ -46,7 +49,7 @@ export async function cargarRutinasParaPlanilla(clienteId) {
   }
   return {
     cliente: { ...cliente, nombreCompleto: `${cliente.nombre} ${cliente.apellido || ''}`.trim() },
-    actuales: (rutinas || []).map((rutina) => ({
+    actuales: deSala.map((rutina) => ({
       rutina,
       ejercicios: filas.filter((fila) => fila.rutina_id === rutina.id),
     })),

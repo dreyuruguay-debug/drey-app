@@ -1,5 +1,8 @@
+import { MODALIDADES_FUNCIONALES } from './funcional.js'
+
 // Métodos de entrenamiento que el profe puede elegir para cada bloque
-// de una rutina. Cada método dice:
+// de una rutina de sala (las modalidades del entrenamiento funcional
+// están en data/funcional.js; obtenerMetodo encuentra las dos). Cada método dice:
 //   - explicacion: el texto del botón ⓘ "¿Qué significa?".
 //   - ejercicios: cuántos ejercicios forman el bloque. 1 = se aplica a un
 //     solo ejercicio; 2 o 3 = fijo; { minimo } = el profe elige cuántos.
@@ -185,7 +188,11 @@ export const METODOS = [
 ]
 
 export function obtenerMetodo(id) {
-  return METODOS.find((metodo) => metodo.id === id) || METODOS[0]
+  return (
+    METODOS.find((metodo) => metodo.id === id) ||
+    MODALIDADES_FUNCIONALES.find((modalidad) => modalidad.id === id) ||
+    METODOS[0]
+  )
 }
 
 // true si el método junta varios ejercicios en un mismo bloque.

@@ -8,6 +8,7 @@ import EditorActividades from '../components/EditorActividades.jsx'
 import EditorRango from '../components/EditorRango.jsx'
 import BloqueProfe from '../components/BloqueProfe.jsx'
 import AsistenteBloque from '../components/AsistenteBloque.jsx'
+import AsistenteFuncional from '../components/funcional/AsistenteFuncional.jsx'
 import { supabase } from '../services/supabaseClient.js'
 import {
   actualizarRutina,
@@ -25,10 +26,16 @@ import {
   quitarBloque,
   reemplazarBloque,
 } from '../utils/bloques.js'
+import {
+  bloqueABorradorFuncional,
+  borradorFuncionalAFilas,
+  minutosDeRutinaFuncional,
+} from '../utils/bloqueFuncional.js'
 import { textoRango } from '../utils/formatos.js'
 import { textoGrupos } from '../data/gruposMusculares.js'
 import { SECCIONES_ACTIVIDADES } from '../data/actividades.js'
-import { PASOS_RUTINA } from '../data/asistente.js'
+import { pasosDeRutina } from '../data/asistente.js'
+import { esRutinaFuncional } from '../data/funcional.js'
 import { mostrarAviso } from '../services/avisos.js'
 import { cargarBiblioteca } from '../services/biblioteca.js'
 import { estaArchivado } from '../utils/biblioteca.js'
@@ -46,7 +53,7 @@ const OPCIONES_SEMANAS = Array.from({ length: MAXIMO_SEMANAS - 1 }, (_, indice) 
 
 const ERROR_GUARDAR = 'No pudimos guardar el cambio. Revisá tu conexión y probá de nuevo.'
 
-// Paso 3 del asistente: la rutina (o plantilla) armada tal como la va a
+// Último paso del asistente: la rutina (o plantilla) armada tal como la va a
 // ver el cliente, con los controles del profe en cada parte:
 //
 //   Rutina: nombre · grupos musculares          [Editar datos]
@@ -66,6 +73,11 @@ const ERROR_GUARDAR = 'No pudimos guardar el cambio. Revisá tu conexión y prob
 // AtajosDeTeclado.jsx): Alt + N agrega ejercicios y Ctrl + Enter guarda la
 // rutina. Dentro del asistente, Enter pasa al casillero siguiente.
 //
+// Rutinas FUNCIONALES (data/funcional.js): la misma pantalla, pero los
+// bloques son AMRAP, EMOM o TABATA (components/funcional/
+// AsistenteFuncional.jsx) y no hay grupos musculares, series de
+// calentamiento ni ciclo por semanas.
+//
 // tipo = 'rutina'    → /profe/rutinas/:id
 // tipo = 'plantilla' → /profe/plantillas/:id
 export default function ProfeRutinaEditor({ tipo }) {
@@ -78,6 +90,7 @@ export default function ProfeRutinaEditor({ tipo }) {
   const [cargando, setCargando] = useState(true)
   const [datos, setDatos] = useState(null)
   const [items, setItems] = useState([])
+  const funcional = esRutinaFuncional(datos)
   const [biblioteca, setBiblioteca] = useState([])
   // Ejercicios de la rutina que están archivados en la biblioteca: siguen
   // acá, pero se marcan para que el profe sepa que conviene cambiarlos.
@@ -263,7 +276,7 @@ export default function ProfeRutinaEditor({ tipo }) {
   }
 
   async function guardarBloque(borrador) {
-    const filas = borradorAFilas(borrador)
+    const filas = funcional ? borradorFuncionalAFilas(borrador) : borradorAFilas(borrador)
     const error = await aplicarLista(reemplazarBloque(items, asistente.indiceBloque, filas))
     if (!error) setAsistente(null)
     return error
@@ -335,6 +348,8 @@ export default function ProfeRutinaEditor({ tipo }) {
     )
   }
 
+  const abrirBloque = (bloque) =>
+    funcional ? bloqueABorradorFuncional(bloque) : bloqueABorrador(bloque, semanasCiclo)
   const esBorrador = esRutina && datos.publicada === false
   const bloques = agruparEnBloques(items)
   const grupos = datos.grupos_musculares || []
@@ -358,7 +373,11 @@ export default function ProfeRutinaEditor({ tipo }) {
 
       {esBorrador && (
         <div className="asistente-pasos-pagina">
-          <PasosAsistente pasos={PASOS_RUTINA} actual={2} etiqueta="Pasos para crear la rutina" />
+          <PasosAsistente
+            pasos={pasosDeRutina(datos.tipo)}
+            actual={pasosDeRutina(datos.tipo).length - 1}
+            etiqueta="Pasos para crear la rutina"
+          />
         </div>
       )}
 
@@ -416,11 +435,15 @@ export default function ProfeRutinaEditor({ tipo }) {
                   onChange={(event) => setDatosEdit({ ...datosEdit, nombre: event.target.value })}
                 />
               </label>
-              <span className="editor-rango-etiqueta">Grupos musculares</span>
-              <SelectorGrupos
-                seleccionados={datosEdit.grupos}
-                onCambiar={(lista) => setDatosEdit({ ...datosEdit, grupos: lista })}
-              />
+              {!funcional && (
+                <>
+                  <span className="editor-rango-etiqueta">Grupos musculares</span>
+                  <SelectorGrupos
+                    seleccionados={datosEdit.grupos}
+                    onCambiar={(lista) => setDatosEdit({ ...datosEdit, grupos: lista })}
+                  />
+                </>
+              )}
               <textarea
                 className="form-textarea"
                 placeholder="Descripción (opcional): objetivo de la rutina, indicaciones generales…"
@@ -452,7 +475,16 @@ export default function ProfeRutinaEditor({ tipo }) {
               <p className="rutina-detalle-titulo">{datos.nombre}</p>
               {textoMusculos && (
                 <p className="rutina-grupos">
-                  <strong>Grupos musculares:</strong> {textoMusculos}
+                  {funcional ? (
+                    <>
+                      <strong>{textoMusculos}</strong>
+                      {items.length > 0 && ` · ~${minutosDeRutinaFuncional(datos, items)} min`}
+                    </>
+                  ) : (
+                    <>
+                      <strong>Grupos musculares:</strong> {textoMusculos}
+                    </>
+                  )}
                 </p>
               )}
               {datos.descripcion && <p className="rutina-vista-descripcion">{datos.descripcion}</p>}
@@ -462,7 +494,7 @@ export default function ProfeRutinaEditor({ tipo }) {
                 onClick={() => abrirEdicion('datos')}
                 disabled={Boolean(editando)}
               >
-                Editar nombre y grupos
+                {funcional ? 'Editar nombre' : 'Editar nombre y grupos'}
               </button>
             </>
           )}
@@ -481,7 +513,8 @@ export default function ProfeRutinaEditor({ tipo }) {
         <section className="seccion-rutina seccion-rutina-ejercicios">
           <div className="seccion-rutina-cabecera">
             <p className="seccion-rutina-titulo">
-              <Icono nombre="pesa" /> Ejercicios
+              <Icono nombre={funcional ? 'reloj' : 'pesa'} />{' '}
+              {funcional ? 'Bloques de trabajo' : 'Ejercicios'}
             </p>
             {enCompu && bloques.length > 1 && (
               <span className="seccion-rutina-ayuda">
@@ -490,7 +523,11 @@ export default function ProfeRutinaEditor({ tipo }) {
             )}
           </div>
           {bloques.length === 0 ? (
-            <p className="profe-vacio">Todavía no hay ejercicios agregados.</p>
+            <p className="profe-vacio">
+              {funcional
+                ? 'Todavía no hay bloques. Agregá el primero: AMRAP, EMOM o TABATA.'
+                : 'Todavía no hay ejercicios agregados.'}
+            </p>
           ) : (
             bloques.map((bloque, indiceBloque) => (
               <div
@@ -530,17 +567,18 @@ export default function ProfeRutinaEditor({ tipo }) {
                   esPrimero={indiceBloque === 0}
                   esUltimo={indiceBloque === bloques.length - 1}
                   onMover={(direccion) => moverUnBloque(indiceBloque, direccion)}
-                  onEditar={() =>
-                    setAsistente({ indiceBloque, borrador: bloqueABorrador(bloque, semanasCiclo) })
-                  }
+                  onEditar={() => setAsistente({ indiceBloque, borrador: abrirBloque(bloque) })}
                   onQuitar={() => quitarUnBloque(bloque, indiceBloque)}
                   onDuplicar={() => duplicarUnBloque(indiceBloque)}
-                  onEditarCalentamiento={(posicion) =>
-                    setAsistente({
-                      indiceBloque,
-                      borrador: bloqueABorrador(bloque, semanasCiclo),
-                      calentamientoDe: posicion,
-                    })
+                  onEditarCalentamiento={
+                    funcional
+                      ? undefined
+                      : (posicion) =>
+                          setAsistente({
+                            indiceBloque,
+                            borrador: abrirBloque(bloque),
+                            calentamientoDe: posicion,
+                          })
                   }
                 />
               </div>
@@ -551,7 +589,7 @@ export default function ProfeRutinaEditor({ tipo }) {
             className="profe-boton-agregar-ejercicio"
             onClick={() => setAsistente({ indiceBloque: null, borrador: null })}
           >
-            + Agregar ejercicios
+            {funcional ? '+ Agregar bloque' : '+ Agregar ejercicios'}
           </button>
         </section>
 
@@ -559,7 +597,7 @@ export default function ProfeRutinaEditor({ tipo }) {
         <section className="seccion-rutina">
           <div className="seccion-rutina-cabecera">
             <p className="seccion-rutina-titulo">
-              <Icono nombre="reloj" /> Pausa entre ejercicios
+              <Icono nombre="reloj" /> Pausa entre {funcional ? 'bloques' : 'ejercicios'}
             </p>
             {editando !== 'pausa' && (
               <button
@@ -575,8 +613,9 @@ export default function ProfeRutinaEditor({ tipo }) {
           {editando === 'pausa' ? (
             <>
               <p className="profe-nota">
-                Es la pausa al pasar de un ejercicio o bloque al siguiente. Es aparte del descanso
-                entre series de cada ejercicio.
+                {funcional
+                  ? 'Es el descanso al terminar un bloque, antes de empezar el siguiente.'
+                  : 'Es la pausa al pasar de un ejercicio o bloque al siguiente. Es aparte del descanso entre series de cada ejercicio.'}
               </p>
               <EditorRango
                 minimo={pausaEdit.min}
@@ -607,87 +646,91 @@ export default function ProfeRutinaEditor({ tipo }) {
           )}
         </section>
 
-        {/* Ciclo: semanas y progresión */}
-        <section className="seccion-rutina">
-          <div className="seccion-rutina-cabecera">
-            <p className="seccion-rutina-titulo">
-              <Icono nombre="calendario" /> Ciclo por semanas
-            </p>
-            {editando !== 'ciclo' && (
-              <button
-                type="button"
-                className="profe-ejercicio-agregar"
-                onClick={() => abrirEdicion('ciclo')}
-                disabled={Boolean(editando)}
-              >
-                {datos.ciclo_semanas ? 'Editar' : 'Configurar'}
-              </button>
-            )}
-          </div>
-          {editando === 'ciclo' ? (
-            <>
-              <p className="profe-nota">
-                Elegí cuántas semanas dura el ciclo. Después, en cada ejercicio (Editar), poné
-                cuánto sube por semana (ej. +2,5 kg) o armá cada semana distinta: la app le muestra
-                al alumno lo de la semana que le toca.
+        {/* Ciclo: semanas y progresión (solo en sala) */}
+        {!funcional && (
+          <section className="seccion-rutina">
+            <div className="seccion-rutina-cabecera">
+              <p className="seccion-rutina-titulo">
+                <Icono nombre="calendario" /> Ciclo por semanas
               </p>
-              <select
-                className="profe-calendario-select"
-                value={semanasEdit}
-                onChange={(event) => setSemanasEdit(event.target.value)}
-                aria-label="Duración del ciclo"
-              >
-                <option value="">Sin ciclo</option>
-                {OPCIONES_SEMANAS.map((semanas) => (
-                  <option key={semanas} value={semanas}>
-                    {semanas} semanas
-                  </option>
-                ))}
-              </select>
-              <div className="editor-acciones">
+              {editando !== 'ciclo' && (
                 <button
                   type="button"
-                  className="registro-boton-secundario"
-                  onClick={() => setEditando(null)}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  className="pill-button editor-boton-listo"
-                  onClick={guardarCiclo}
-                >
-                  Listo
-                </button>
-              </div>
-            </>
-          ) : datos.ciclo_semanas ? (
-            <>
-              <p className="seccion-rutina-valor">
-                {datos.ciclo_semanas} semanas
-                {ciclo && datos.ciclo_inicio
-                  ? ciclo.terminado
-                    ? ` · terminó (empezó el ${textoFechaCorta(datos.ciclo_inicio)})`
-                    : ` · semana ${ciclo.semana} de ${ciclo.total} (empezó el ${textoFechaCorta(datos.ciclo_inicio)})`
-                  : esRutina
-                    ? ' · empieza cuando guardes la rutina'
-                    : ''}
-              </p>
-              {esRutina && datos.ciclo_inicio && (
-                <button
-                  type="button"
-                  className={ciclo?.terminado ? 'boton-principal' : 'boton-secundario boton-chico'}
-                  onClick={empezarCicloNuevo}
+                  className="profe-ejercicio-agregar"
+                  onClick={() => abrirEdicion('ciclo')}
                   disabled={Boolean(editando)}
                 >
-                  Empezar ciclo nuevo
+                  {datos.ciclo_semanas ? 'Editar' : 'Configurar'}
                 </button>
               )}
-            </>
-          ) : (
-            <p className="profe-vacio">Sin ciclo: el peso lo sugiere la app según cómo le fue.</p>
-          )}
-        </section>
+            </div>
+            {editando === 'ciclo' ? (
+              <>
+                <p className="profe-nota">
+                  Elegí cuántas semanas dura el ciclo. Después, en cada ejercicio (Editar), poné
+                  cuánto sube por semana (ej. +2,5 kg) o armá cada semana distinta: la app le
+                  muestra al alumno lo de la semana que le toca.
+                </p>
+                <select
+                  className="profe-calendario-select"
+                  value={semanasEdit}
+                  onChange={(event) => setSemanasEdit(event.target.value)}
+                  aria-label="Duración del ciclo"
+                >
+                  <option value="">Sin ciclo</option>
+                  {OPCIONES_SEMANAS.map((semanas) => (
+                    <option key={semanas} value={semanas}>
+                      {semanas} semanas
+                    </option>
+                  ))}
+                </select>
+                <div className="editor-acciones">
+                  <button
+                    type="button"
+                    className="registro-boton-secundario"
+                    onClick={() => setEditando(null)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="pill-button editor-boton-listo"
+                    onClick={guardarCiclo}
+                  >
+                    Listo
+                  </button>
+                </div>
+              </>
+            ) : datos.ciclo_semanas ? (
+              <>
+                <p className="seccion-rutina-valor">
+                  {datos.ciclo_semanas} semanas
+                  {ciclo && datos.ciclo_inicio
+                    ? ciclo.terminado
+                      ? ` · terminó (empezó el ${textoFechaCorta(datos.ciclo_inicio)})`
+                      : ` · semana ${ciclo.semana} de ${ciclo.total} (empezó el ${textoFechaCorta(datos.ciclo_inicio)})`
+                    : esRutina
+                      ? ' · empieza cuando guardes la rutina'
+                      : ''}
+                </p>
+                {esRutina && datos.ciclo_inicio && (
+                  <button
+                    type="button"
+                    className={
+                      ciclo?.terminado ? 'boton-principal' : 'boton-secundario boton-chico'
+                    }
+                    onClick={empezarCicloNuevo}
+                    disabled={Boolean(editando)}
+                  >
+                    Empezar ciclo nuevo
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="profe-vacio">Sin ciclo: el peso lo sugiere la app según cómo le fue.</p>
+            )}
+          </section>
+        )}
 
         <SeccionActividadesEditable
           seccion="vuelta_calma"
@@ -715,7 +758,16 @@ export default function ProfeRutinaEditor({ tipo }) {
         </button>
       </div>
 
-      {asistente && (
+      {asistente && funcional && (
+        <AsistenteFuncional
+          borradorInicial={asistente.borrador}
+          biblioteca={biblioteca}
+          mostrarKgObjetivo={mostrarKgObjetivo}
+          onGuardar={guardarBloque}
+          onCerrar={() => setAsistente(null)}
+        />
+      )}
+      {asistente && !funcional && (
         <AsistenteBloque
           borradorInicial={asistente.borrador}
           grupos={grupos}

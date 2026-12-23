@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../services/supabaseClient.js'
 import { duplicarRutina, guardarComoPlantilla } from '../services/rutinas.js'
+import { esRutinaFuncional } from '../data/funcional.js'
 import { mostrarAviso } from '../services/avisos.js'
 import { abreviaturaDia } from '../utils/dias.js'
 import MenuAcciones from './MenuAcciones.jsx'
@@ -96,6 +97,7 @@ export default function ListaRutinasCliente({
                     <small className="texto-alerta">Borrador · todavía no la ve</small>
                   ) : (
                     <small>
+                      {esRutinaFuncional(rutina) ? 'Funcional · ' : ''}
                       {cantidad === 1 ? '1 ejercicio' : `${cantidad} ejercicios`}
                       {rutina.calentamiento?.length ? ' · con calentamiento' : ''}
                     </small>

@@ -2,16 +2,29 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import ProfeLayout from '../components/ProfeLayout.jsx'
 import PasosAsistente from '../components/PasosAsistente.jsx'
+import SelectorTipoRutina from '../components/SelectorTipoRutina.jsx'
 import SelectorGrupos from '../components/SelectorGrupos.jsx'
 import { supabase } from '../services/supabaseClient.js'
 import { crearRutina, cargarPlantilla, copiarEjercicios } from '../services/rutinas.js'
 import { textoGrupos } from '../data/gruposMusculares.js'
-import { PASOS_RUTINA, EJEMPLOS_NOMBRE } from '../data/asistente.js'
+import { ejemplosDeNombre, pasosDeRutina } from '../data/asistente.js'
+import { TEXTO_RUTINA_FUNCIONAL, TIPO_FUNCIONAL, TIPO_SALA } from '../data/funcional.js'
 
-// Pasos 1 (nombre) y 2 (grupos musculares) del asistente para crear una
-// rutina de un cliente o una plantilla. Al terminar el paso 2 se crea la
-// rutina y se abre el paso 3: el editor (ProfeRutinaEditor), que ya
-// muestra la rutina como la va a ver el cliente, todavía vacía.
+const PASO_TIPO = 0
+const PASO_NOMBRE = 1
+const PASO_GRUPOS = 2
+
+// La base todavía no conoce la columna "tipo" (falta correr el SQL 045).
+const COLUMNA_INEXISTENTE = 'PGRST204'
+
+// Primeros pasos del asistente para crear una rutina de un cliente o una
+// plantilla:
+//   1. Tipo: entrenamiento en sala o funcional (data/funcional.js).
+//   2. Nombre (y, si quiere, desde qué plantilla del mismo tipo).
+//   3. Grupos musculares (solo en sala).
+// Al terminar se crea la rutina y se abre el último paso: el editor
+// (ProfeRutinaEditor), que ya muestra la rutina como la va a ver el
+// cliente, todavía vacía. El tipo no se cambia después de creada.
 // (Para un cliente, también se pueden crear desde la planilla de Excel:
 // pages/ProfeExcel.jsx.)
 //
@@ -22,7 +35,8 @@ export default function ProfeRutinaNueva({ tipo }) {
   const navigate = useNavigate()
   const esRutina = tipo === 'rutina'
 
-  const [paso, setPaso] = useState(0)
+  const [paso, setPaso] = useState(PASO_TIPO)
+  const [tipoDeRutina, setTipoDeRutina] = useState(null)
   const [nombre, setNombre] = useState('')
   const [grupos, setGrupos] = useState([])
   const [cliente, setCliente] = useState(null)
@@ -36,7 +50,7 @@ export default function ProfeRutinaNueva({ tipo }) {
     if (!esRutina) return
     Promise.all([
       supabase.from('perfiles').select('nombre, apellido').eq('id', clienteId).single(),
-      supabase.from('plantillas').select('id, nombre').order('creado_en'),
+      supabase.from('plantillas').select('*').order('creado_en'),
     ]).then(([{ data: perfil }, { data: lista }]) => {
       setCliente(perfil || null)
       setPlantillas(lista || [])
@@ -59,18 +73,31 @@ export default function ProfeRutinaNueva({ tipo }) {
     }
   }
 
-  function irAlPaso2(event) {
+  const esFuncional = tipoDeRutina === TIPO_FUNCIONAL
+  const plantillasDelTipo = plantillas.filter(
+    (plantilla) => (plantilla.tipo || TIPO_SALA) === tipoDeRutina,
+  )
+
+  function elegirTipo(nuevoTipo) {
+    if (nuevoTipo !== tipoDeRutina) elegirPlantilla('')
+    setTipoDeRutina(nuevoTipo)
+    setMensaje('')
+    setPaso(PASO_NOMBRE)
+  }
+
+  function confirmarNombre(event) {
     event.preventDefault()
     if (!nombre.trim()) {
       setMensaje('Escribí un nombre para la rutina.')
       return
     }
     setMensaje('')
-    setPaso(1)
+    if (esFuncional) crear()
+    else setPaso(PASO_GRUPOS)
   }
 
   async function crear() {
-    if (grupos.length === 0) {
+    if (!esFuncional && grupos.length === 0) {
       setMensaje('Elegí al menos un grupo muscular.')
       return
     }
@@ -81,14 +108,23 @@ export default function ProfeRutinaNueva({ tipo }) {
       {
         ...(datosPlantilla || {}),
         nombre: nombre.trim(),
-        grupos_musculares: grupos,
-        musculos: textoGrupos(grupos),
+        ...(esFuncional
+          ? {
+              tipo: TIPO_FUNCIONAL,
+              grupos_musculares: [],
+              musculos: TEXTO_RUTINA_FUNCIONAL,
+            }
+          : { grupos_musculares: grupos, musculos: textoGrupos(grupos) }),
       },
       clienteId,
     )
     if (error) {
       setCreando(false)
-      setMensaje(`No pudimos crear la ${tipo}. Probá de nuevo.`)
+      setMensaje(
+        esFuncional && error.code === COLUMNA_INEXISTENTE
+          ? 'Falta activar el entrenamiento funcional en la base de datos (SQL 045).'
+          : `No pudimos crear la ${tipo}. Probá de nuevo.`,
+      )
       return
     }
     // Si arrancó desde una plantilla, le copia sus ejercicios. De acá en
@@ -111,22 +147,33 @@ export default function ProfeRutinaNueva({ tipo }) {
       )}
 
       <div className="asistente-pasos-pagina">
-        <PasosAsistente pasos={PASOS_RUTINA} actual={paso} etiqueta="Pasos para crear la rutina" />
+        <PasosAsistente
+          pasos={pasosDeRutina(tipoDeRutina)}
+          actual={paso}
+          etiqueta="Pasos para crear la rutina"
+        />
       </div>
 
-      {paso === 0 && (
-        <form className="asistente-paso" onSubmit={irAlPaso2}>
+      {paso === PASO_TIPO && (
+        <div className="asistente-paso">
+          <p className="asistente-pregunta">¿Qué tipo de entrenamiento es?</p>
+          <SelectorTipoRutina elegido={tipoDeRutina} onElegir={elegirTipo} />
+        </div>
+      )}
+
+      {paso === PASO_NOMBRE && (
+        <form className="asistente-paso" onSubmit={confirmarNombre}>
           <p className="asistente-pregunta">Nombre de la {tipo}</p>
           <input
             className="auth-input"
             type="text"
-            placeholder="Ej: Full Body"
+            placeholder={`Ej: ${ejemplosDeNombre(tipoDeRutina)[0]}`}
             value={nombre}
             onChange={(event) => setNombre(event.target.value)}
             autoFocus
           />
           <div className="chips-lista">
-            {EJEMPLOS_NOMBRE.map((ejemplo) => (
+            {ejemplosDeNombre(tipoDeRutina).map((ejemplo) => (
               <button
                 key={ejemplo}
                 type="button"
@@ -138,7 +185,7 @@ export default function ProfeRutinaNueva({ tipo }) {
             ))}
           </div>
 
-          {esRutina && plantillas.length > 0 && (
+          {esRutina && plantillasDelTipo.length > 0 && (
             <label className="editor-campo asistente-plantilla">
               <span>¿Querés empezar desde una plantilla? (opcional)</span>
               <select
@@ -147,7 +194,7 @@ export default function ProfeRutinaNueva({ tipo }) {
                 onChange={(event) => elegirPlantilla(event.target.value)}
               >
                 <option value="">No, empezar de cero</option>
-                {plantillas.map((plantilla) => (
+                {plantillasDelTipo.map((plantilla) => (
                   <option key={plantilla.id} value={plantilla.id}>
                     Usar plantilla: {plantilla.nombre}
                   </option>
@@ -158,12 +205,21 @@ export default function ProfeRutinaNueva({ tipo }) {
 
           {mensaje && <p className="auth-message">{mensaje}</p>}
           <div className="asistente-botones">
-            <span />
-            <button type="submit" className="pill-button asistente-siguiente">
-              Siguiente
+            <button
+              type="button"
+              className="registro-boton-secundario"
+              onClick={() => {
+                setMensaje('')
+                setPaso(PASO_TIPO)
+              }}
+            >
+              ← Atrás
+            </button>
+            <button type="submit" className="pill-button asistente-siguiente" disabled={creando}>
+              {creando ? 'Creando…' : 'Siguiente'}
             </button>
           </div>
-          {esRutina && (
+          {esRutina && !esFuncional && (
             <p className="profe-nota planilla-desde-excel">
               ¿Las armás en Excel?{' '}
               <Link to={`/profe/clientes/${clienteId}/excel`}>Subí la planilla</Link> y se crean
@@ -173,7 +229,7 @@ export default function ProfeRutinaNueva({ tipo }) {
         </form>
       )}
 
-      {paso === 1 && (
+      {paso === PASO_GRUPOS && (
         <div className="asistente-paso">
           <p className="asistente-pregunta">Grupos musculares a trabajar</p>
           <p className="profe-nota">
@@ -187,7 +243,7 @@ export default function ProfeRutinaNueva({ tipo }) {
               className="registro-boton-secundario"
               onClick={() => {
                 setMensaje('')
-                setPaso(0)
+                setPaso(PASO_NOMBRE)
               }}
             >
               ← Atrás

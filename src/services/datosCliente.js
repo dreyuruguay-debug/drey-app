@@ -17,9 +17,10 @@ import { traerTodasLasFilas } from './paginado.js'
 // cambiar de pantalla no deja al alumno mirando "Cargando…".
 
 // (calentamiento: las series de calentamiento de cada ejercicio, que
-// también suman tiempo.)
+// también suman tiempo. metodo, grupo, config: los bloques de las rutinas
+// funcionales, que duran lo que dice cada bloque.)
 const CAMPOS_EJERCICIO_RESUMEN =
-  'rutina_id, series, descansos, descanso_min, descanso_max, calentamiento'
+  'rutina_id, orden, series, descansos, descanso_min, descanso_max, calentamiento, metodo, grupo, config'
 const PRECARGA_CADA_MS = 10 * 60 * 1000
 
 // --- Inicio ---
@@ -34,7 +35,7 @@ export async function cargarInicioCliente(usuarioId) {
       supabase
         .from('calendario_cliente')
         .select(
-          `*, rutinas(id, nombre, patron, musculos, calentamiento, ciclo_semanas, ciclo_inicio, rutina_ejercicios(${CAMPOS_EJERCICIO_RESUMEN}))`,
+          `*, rutinas(id, nombre, patron, musculos, calentamiento, pausa_min, pausa_max, ciclo_semanas, ciclo_inicio, rutina_ejercicios(${CAMPOS_EJERCICIO_RESUMEN}))`,
         )
         .eq('cliente_id', usuarioId),
       supabase
@@ -93,7 +94,9 @@ function separarCalendario(filas) {
   const ejerciciosPorRutina = {}
   for (const fila of filas || []) {
     const { rutina_ejercicios: ejercicios, ...rutina } = fila.rutinas || {}
-    if (rutina.id) ejerciciosPorRutina[rutina.id] = ejercicios || []
+    if (rutina.id) {
+      ejerciciosPorRutina[rutina.id] = [...(ejercicios || [])].sort((a, b) => a.orden - b.orden)
+    }
     calendario[fila.dia] = { ...fila, rutinas: fila.rutinas ? rutina : null }
   }
   return { calendario, ejerciciosPorRutina }
@@ -155,8 +158,7 @@ async function traerHistorial(usuarioId) {
     ? guardado.reduce((mayor, sesion) => Math.max(mayor, ultimoCambioDe(sesion)), 0)
     : 0
   const ultimoCompleto = leerCopia(usuarioId, CLAVE_HISTORIAL_COMPLETO) || 0
-  const soloNuevos =
-    ultimoCambioMs > 0 && Date.now() - ultimoCompleto < HISTORIAL_COMPLETO_CADA_MS
+  const soloNuevos = ultimoCambioMs > 0 && Date.now() - ultimoCompleto < HISTORIAL_COMPLETO_CADA_MS
   const desde = soloNuevos ? new Date(ultimoCambioMs - MARGEN_NUEVOS_MS).toISOString() : null
 
   // Si la base no conoce una columna opcional, se anota y se vuelve a
@@ -269,7 +271,9 @@ function sumarPendientes(usuarioId, sesiones) {
   const pendientes = entrenamientosPendientes(usuarioId)
     .map((item) => ({ ...item.fila, pendiente: true }))
     .filter((fila) => !yaEstan.has(fila.id))
-  return [...sesiones, ...pendientes].sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0))
+  return [...sesiones, ...pendientes].sort((a, b) =>
+    a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0,
+  )
 }
 
 // --- Mis rutinas ---
@@ -334,7 +338,12 @@ export async function cargarRutinaParaEntrenar(usuarioId, rutinaId) {
 export function rutinaGuardada(usuarioId, rutinaId) {
   const datos = leerCopia(usuarioId, `rutina-${rutinaId}`)
   if (!datos?.rutina) return null
-  return { rutina: datos.rutina, ejercicios: datos.ejercicios || [], sinConexion: false, error: null }
+  return {
+    rutina: datos.rutina,
+    ejercicios: datos.ejercicios || [],
+    sinConexion: false,
+    error: null,
+  }
 }
 
 // Deja guardadas en el celular TODAS las rutinas del alumno (y las fotos
@@ -376,7 +385,8 @@ export async function precargarRutinasSinConexion(usuarioId) {
     for (const rutina of rutinas) {
       const suyos = (ejercicios || []).filter((fila) => fila.rutina_id === rutina.id)
       guardarCopia(usuarioId, `rutina-${rutina.id}`, { rutina, ejercicios: suyos })
-      for (const fila of suyos) if (fila.ejercicios?.imagen_url) fotos.add(fila.ejercicios.imagen_url)
+      for (const fila of suyos)
+        if (fila.ejercicios?.imagen_url) fotos.add(fila.ejercicios.imagen_url)
     }
     guardarCopia(usuarioId, 'precarga', Date.now())
 

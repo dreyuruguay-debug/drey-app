@@ -17,6 +17,8 @@ import {
 // Lo guardado:
 //   { fecha, nombre, series, calentamiento, enCalentamiento, reloj,
 //     pausa, fase, visible, records, actualizado }
+//   En las rutinas funcionales, además, "funcional", "forma" y "unidad"
+//   (utils/entrenarFuncional.js).
 //   reloj: el tiempo del entrenamiento (utils/reloj.js).
 //   pausa: null mientras entrena; { desde, calentamientoCorria } si está
 //          en pausa (el tiempo no corre). Al volver a abrirlo, sigue solo.
@@ -104,5 +106,6 @@ export function resumenEnCurso(datos, ahora = Date.now()) {
     segundos: segundosDeReloj(reloj, ahora),
     seriesHechas: cuenta.hechas,
     seriesTotales: cuenta.total,
+    unidad: datos?.unidad || 'series',
   }
 }

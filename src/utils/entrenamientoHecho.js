@@ -1,4 +1,5 @@
 import { etiquetaDeSerie, valorDeSerieValido } from './entrenamiento.js'
+import { esDetalleFuncional, textoDeResultado } from './entrenarFuncional.js'
 import { TIPO_CALENTAMIENTO, TIPO_EFECTIVA } from './seriesCalentamiento.js'
 
 // Un entrenamiento YA GUARDADO (una fila de la tabla "sesiones") y cómo
@@ -18,6 +19,9 @@ import { TIPO_CALENTAMIENTO, TIPO_EFECTIVA } from './seriesCalentamiento.js'
 // (los entrenamientos de antes no lo tienen: cuentan como sin fallo).
 // Las efectivas van en "series" (de ahí salen los récords y las
 // gráficas) y las de calentamiento aparte, en "calentamiento".
+//
+// En una rutina funcional hay un elemento por bloque, con su resultado
+// (utils/entrenarFuncional.js).
 //
 // Nada de este archivo lee ni guarda en la base de datos.
 
@@ -148,7 +152,8 @@ export function quitarSerie(detalle, ejercicioIndex, serieIndex) {
 export function mismoDetalle(uno, otro) {
   const numeros = (detalle) =>
     JSON.stringify(
-      (detalle || []).map((item) =>
+      (detalle || []).map((item) => [
+        item?.resultado || null,
         seriesGuardadas(item).map((serie) => [
           serie.lista,
           serie.hecha,
@@ -156,7 +161,7 @@ export function mismoDetalle(uno, otro) {
           serie.reps,
           serie.fallo,
         ]),
-      ),
+      ]),
     )
   return numeros(uno) === numeros(otro)
 }
@@ -179,7 +184,17 @@ export function resumenDeEntrenamiento(sesion) {
 
 // "6 ejercicios · 22 series · 3 al fallo · 48 min" (o "Sin series
 // anotadas"). Los minutos, solo si se guardó cuánto duró (SQL 036).
+// Funcional: "AMRAP 12 min: 5 rondas · EMOM 9 min: 9 de 9 minutos · 25 min".
 export function textoDeEntrenamiento(sesion) {
+  if (esEntrenamientoFuncional(sesion)) {
+    const minutos = minutosDeEntrenamiento(sesion)
+    return [
+      ...sesion.detalle.map((item) => `${item.nombre}: ${textoDeResultado(item)}`),
+      minutos ? `${minutos} min` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
   const { ejercicios, series, alFallo } = resumenDeEntrenamiento(sesion)
   if (!ejercicios) return 'Sin series anotadas'
   const partes = [
@@ -190,6 +205,10 @@ export function textoDeEntrenamiento(sesion) {
   const minutos = minutosDeEntrenamiento(sesion)
   if (minutos) partes.push(`${minutos} min`)
   return partes.join(' · ')
+}
+
+export function esEntrenamientoFuncional(sesion) {
+  return Array.isArray(sesion?.detalle) && sesion.detalle.some(esDetalleFuncional)
 }
 
 // Cuántos minutos duró (redondeado, mínimo 1), o 0 si no se sabe.

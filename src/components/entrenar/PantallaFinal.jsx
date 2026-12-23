@@ -23,6 +23,9 @@ import Icono from '../Icono.jsx'
 // y seriesCalentamiento las series de calentamiento de los ejercicios
 // ({ hechas, total }).
 //
+// En una rutina funcional: unidad "bloques" (en vez de series) y bloques:
+// [{ nombre, texto }], el resultado de cada uno.
+//
 // pendienteDeEnvio: quedó guardado en el celular y todavía no llegó a la
 // base (sin señal, o la base no lo tomó); se envía solo.
 // errorAlGuardar: no se pudo guardar de ninguna forma; se muestra el
@@ -48,6 +51,7 @@ export default function PantallaFinal({
   corregirEn,
   modoPrevia,
 }) {
+  const unidad = resumen.unidad || 'series'
   if (guardado) {
     return (
       <div className="entrenar-pantalla entrenar-pantalla-centrada">
@@ -65,7 +69,7 @@ export default function PantallaFinal({
         )}
         <p className="entrenar-objetivo">
           {resumen.calentamiento?.completo ? 'Calentamiento y ' : ''}
-          {resumen.series} series en {formatearReloj(resumen.segundos)}
+          {resumen.series} {unidad} en {formatearReloj(resumen.segundos)}
           {resumen.records > 0 &&
             ` · ${resumen.records} ${resumen.records === 1 ? 'récord nuevo' : 'récords nuevos'}`}
         </p>
@@ -95,10 +99,12 @@ export default function PantallaFinal({
 
       {resumen.calentamiento && <FilaCalentamiento calentamiento={resumen.calentamiento} />}
 
-      <div className="final-cifras">
+      <div className={resumen.bloques ? 'final-cifras final-cifras-dos' : 'final-cifras'}>
         <div>
           <strong>{resumen.series}</strong>
-          <span>de {resumen.total} series</span>
+          <span>
+            de {resumen.total} {unidad}
+          </span>
           {resumen.seriesCalentamiento?.total > 0 && (
             <span className="final-cifra-calentamiento">
               + {resumen.seriesCalentamiento.hechas} de calentamiento
@@ -109,11 +115,24 @@ export default function PantallaFinal({
           <strong>{formatearReloj(resumen.segundos)}</strong>
           <span>de entrenamiento</span>
         </div>
-        <div>
-          <strong>{resumen.records}</strong>
-          <span>{resumen.records === 1 ? 'récord' : 'récords'}</span>
-        </div>
+        {!resumen.bloques && (
+          <div>
+            <strong>{resumen.records}</strong>
+            <span>{resumen.records === 1 ? 'récord' : 'récords'}</span>
+          </div>
+        )}
       </div>
+
+      {resumen.bloques && (
+        <ul className="funcional-resumen">
+          {resumen.bloques.map((bloque, indice) => (
+            <li key={indice}>
+              <span>{bloque.nombre}</span>
+              <strong>{bloque.texto}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {resumen.recordDeTiempo && <RecordDeTiempo resumen={resumen} />}
 
@@ -167,7 +186,7 @@ export default function PantallaFinal({
         {guardando ? 'Guardando…' : errorAlGuardar ? 'Reintentar' : 'Guardar entrenamiento'}
       </button>
       <button type="button" className="boton-texto" onClick={onVolver}>
-        ← Volver a los ejercicios
+        ← Volver a los {resumen.bloques ? 'bloques' : 'ejercicios'}
       </button>
       {!modoPrevia && (
         <button

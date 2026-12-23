@@ -7,6 +7,7 @@ import { formatearReloj } from '../../utils/entrenamiento.js'
 //
 // Naranja = entrenamiento en curso: el mismo color del botón "Seguir
 // entrenamiento" de Inicio.
+//   unidad: "series", o "bloques" en las rutinas funcionales.
 //   onSeguir: vuelve a entrenar (el tiempo sigue desde donde quedó).
 //   onSalir: vuelve a Inicio; queda en pausa y guardado en el celular.
 //   onTerminar: pasa al final para guardar lo que hizo.
@@ -15,6 +16,7 @@ import { formatearReloj } from '../../utils/entrenamiento.js'
 export default function PantallaPausa({
   nombre,
   segundos,
+  unidad = 'series',
   seriesHechas,
   seriesTotales,
   calentamiento,
@@ -45,7 +47,7 @@ export default function PantallaPausa({
       />
 
       <p className="pausa-avance">
-        {seriesHechas} de {seriesTotales} series
+        {seriesHechas} de {seriesTotales} {unidad}
         {calentamiento &&
           (calentamiento.completo
             ? ' · calentamiento hecho'

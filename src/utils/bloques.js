@@ -303,7 +303,7 @@ function numeroONull(valor) {
   return Number.isNaN(numero) ? null : numero
 }
 
-function nuevoIdDeGrupo() {
+export function nuevoIdDeGrupo() {
   return `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }
 

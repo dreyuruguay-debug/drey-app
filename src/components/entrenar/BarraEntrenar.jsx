@@ -5,8 +5,10 @@ import { estadoDeEjercicio } from '../../utils/entrenamiento.js'
 // ejercicio va, la semana del ciclo, el cronómetro y el botón para ver
 // toda la rutina. Debajo, la barra de avance: un tramo por ejercicio y,
 // primero, uno para el calentamiento (cuenta igual que un ejercicio).
+// parte: cómo se llama cada parte ("Bloque" en las rutinas funcionales).
 export default function BarraEntrenar({
   textoSalir,
+  parte = 'Ejercicio',
   enCalentamiento,
   visible,
   cantidad,
@@ -24,7 +26,7 @@ export default function BarraEntrenar({
           {textoSalir}
         </button>
         <span className="entrenar-barra-titulo">
-          {enCalentamiento ? 'Calentamiento' : `Ejercicio ${visible + 1} de ${cantidad}`}
+          {enCalentamiento ? 'Calentamiento' : `${parte} ${visible + 1} de ${cantidad}`}
           {ciclo && (
             <small className="entrenar-ciclo">
               Semana {ciclo.semana} de {ciclo.total}

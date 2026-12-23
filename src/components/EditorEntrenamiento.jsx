@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import CasilleroNumero from './entrenar/CasilleroNumero.jsx'
+import ResultadoDeBloque from './funcional/ResultadoDeBloque.jsx'
 import MarcaFallo from './entrenar/MarcaFallo.jsx'
 import {
   borrarEntrenamiento,
@@ -11,12 +12,18 @@ import {
   MAXIMO_SERIES_POR_EJERCICIO,
   agregarSerie,
   corregirDetalle,
+  esEntrenamientoFuncional,
   marcarEjercicioHecho,
   marcarSerieHecha,
   mismoDetalle,
   quitarSerie,
   seriesGuardadas,
 } from '../utils/entrenamientoHecho.js'
+import {
+  corregirResultado,
+  esDetalleFuncional,
+  textoDeResultado,
+} from '../utils/entrenarFuncional.js'
 import { formatearPeso } from '../utils/progreso.js'
 import { esPorTiempo, nombreDeUnidad, unidadDe } from '../utils/porTiempo.js'
 import { textoDeEsfuerzo } from '../data/esfuerzo.js'
@@ -42,6 +49,9 @@ import Icono from './Icono.jsx'
 // escribió al profe al guardar: lo ven los dos, el alumno y el profe.
 // En los ejercicios por tiempo los números son segundos
 // (utils/porTiempo.js).
+//
+// En un entrenamiento funcional se corrige el resultado de cada bloque
+// (rondas, repeticiones o minutos).
 //
 // Abajo, "Borrar este entrenamiento": para el que se guardó sin querer
 // (pide confirmación; no se puede deshacer).
@@ -142,31 +152,42 @@ export default function EditorEntrenamiento({
         ) : (
           <>
             <p className="profe-nota">
-              Tocá el número que quedó mal, escribí el correcto y guardá. Se corrigen el peso, las
-              repeticiones y si llegó al fallo (botón &quot;Fallo&quot;). ¿Te olvidaste de marcar un
-              ejercicio? Tocá &quot;✓ Hecha&quot; en cada serie (o &quot;Marcar todo hecho&quot;),
-              poné el peso y las repeticiones, y guardá.
+              {esEntrenamientoFuncional(sesion)
+                ? 'Corregí lo que hiciste en cada bloque y guardá. Si te olvidaste de marcar uno, poné el resultado.'
+                : TEXTO_CORREGIR_SALA}
             </p>
-            {detalle.map((item, ejercicioIndex) => (
-              <EjercicioGuardado
-                key={ejercicioIndex}
-                item={item}
-                original={original[ejercicioIndex]}
-                onCorregir={(serie, campo, valor) => corregir(ejercicioIndex, serie, campo, valor)}
-                onMarcar={(serie, hecha) =>
-                  cambiar((actual) =>
-                    marcarSerieHecha(actual, ejercicioIndex, serie.lista, serie.indice, hecha),
-                  )
-                }
-                onMarcarTodo={() =>
-                  cambiar((actual) => marcarEjercicioHecho(actual, ejercicioIndex))
-                }
-                onAgregar={() => cambiar((actual) => agregarSerie(actual, ejercicioIndex))}
-                onQuitar={(serie) =>
-                  cambiar((actual) => quitarSerie(actual, ejercicioIndex, serie.indice))
-                }
-              />
-            ))}
+            {detalle.map((item, ejercicioIndex) =>
+              esDetalleFuncional(item) ? (
+                <BloqueGuardado
+                  key={ejercicioIndex}
+                  item={item}
+                  onCambiar={(campo, valor) =>
+                    cambiar((actual) => corregirResultado(actual, ejercicioIndex, campo, valor))
+                  }
+                />
+              ) : (
+                <EjercicioGuardado
+                  key={ejercicioIndex}
+                  item={item}
+                  original={original[ejercicioIndex]}
+                  onCorregir={(serie, campo, valor) =>
+                    corregir(ejercicioIndex, serie, campo, valor)
+                  }
+                  onMarcar={(serie, hecha) =>
+                    cambiar((actual) =>
+                      marcarSerieHecha(actual, ejercicioIndex, serie.lista, serie.indice, hecha),
+                    )
+                  }
+                  onMarcarTodo={() =>
+                    cambiar((actual) => marcarEjercicioHecho(actual, ejercicioIndex))
+                  }
+                  onAgregar={() => cambiar((actual) => agregarSerie(actual, ejercicioIndex))}
+                  onQuitar={(serie) =>
+                    cambiar((actual) => quitarSerie(actual, ejercicioIndex, serie.indice))
+                  }
+                />
+              ),
+            )}
           </>
         )}
 
@@ -209,6 +230,27 @@ export default function EditorEntrenamiento({
       </div>
       {hojaConfirmar}
     </div>
+  )
+}
+
+const TEXTO_CORREGIR_SALA =
+  'Tocá el número que quedó mal, escribí el correcto y guardá. Se corrigen el peso, las repeticiones y si llegó al fallo (botón "Fallo"). ¿Te olvidaste de marcar un ejercicio? Tocá "✓ Hecha" en cada serie (o "Marcar todo hecho"), poné el peso y las repeticiones, y guardá.'
+
+// Un bloque de un entrenamiento funcional: qué tenía y su resultado.
+function BloqueGuardado({ item, onCambiar }) {
+  return (
+    <section className="corregir-ejercicio">
+      <div className="corregir-ejercicio-cabecera">
+        <h3 className="corregir-ejercicio-nombre">{item.nombre}</h3>
+        <small>{textoDeResultado(item)}</small>
+      </div>
+      <p className="profe-nota">
+        {(item.ejercicios || [])
+          .map((ejercicio) => [ejercicio.texto, ejercicio.nombre].filter(Boolean).join(' '))
+          .join(' · ')}
+      </p>
+      <ResultadoDeBloque bloque={item} resultado={item.resultado} onCambiar={onCambiar} />
+    </section>
   )
 }
 

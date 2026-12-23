@@ -5,6 +5,7 @@ import BarraEntrenar from '../components/entrenar/BarraEntrenar.jsx'
 import PantallaCalentamiento from '../components/entrenar/PantallaCalentamiento.jsx'
 import PantallaEjercicio from '../components/entrenar/PantallaEjercicio.jsx'
 import PantallaDescanso from '../components/entrenar/PantallaDescanso.jsx'
+import EntrenarFuncional from '../components/funcional/EntrenarFuncional.jsx'
 import PantallaFinal from '../components/entrenar/PantallaFinal.jsx'
 import PantallaPausa from '../components/entrenar/PantallaPausa.jsx'
 import PieEntrenar from '../components/entrenar/PieEntrenar.jsx'
@@ -32,7 +33,9 @@ import {
   nuevaFilaDeEntrenamiento,
 } from '../services/colaEntrenamientos.js'
 import { agruparEnBloques } from '../utils/bloques.js'
+import { esRutinaFuncional } from '../data/funcional.js'
 import { obtenerMetodo } from '../data/metodos.js'
+import { formaDeBloques } from '../utils/entrenarFuncional.js'
 import { obtenerFechaHoyISO } from '../utils/dias.js'
 import {
   alternarFallo,
@@ -144,6 +147,10 @@ const VIBRACION_FIN_TIEMPO = [300, 150, 300]
 // y, si al guardar no hay conexión, el entrenamiento queda en el celular
 // y se envía solo cuando vuelve la señal (services/colaEntrenamientos.js).
 //
+// Rutinas FUNCIONALES (AMRAP, EMOM, TABATA): esta pantalla las carga igual
+// que a las de sala, pero se entrenan en su propia pantalla
+// (components/funcional/EntrenarFuncional.jsx).
+//
 // modoPrevia: el profe ve la rutina como la verá el alumno (desde su
 // editor). No guarda nada. tipo = 'rutina' o 'plantilla'.
 export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
@@ -156,6 +163,10 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
   const [cargando, setCargando] = useState(true)
   const [usuarioId, setUsuarioId] = useState(null)
   const [rutina, setRutina] = useState(null)
+  const [sesiones, setSesiones] = useState([])
+  const funcional = esRutinaFuncional(rutina)
+  // El alumno ya arrancó la rutina funcional: no se le cambia en el medio.
+  const funcionalEmpezada = useRef(false)
   const [ejercicios, setEjercicios] = useState([])
   const [anteriorPorEjercicio, setAnteriorPorEjercicio] = useState({})
   // Mejor marca de cada ejercicio (utils/records.js) y el menor tiempo
@@ -275,7 +286,7 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
   // serie marcada o el calentamiento arrancado). También en el final,
   // hasta que toca "Guardar entrenamiento".
   const sePuedeRetomar =
-    !cargando && !modoPrevia && fase !== 'guardado' && yaEmpezo(series, calentamiento)
+    !cargando && !modoPrevia && !funcional && fase !== 'guardado' && yaEmpezo(series, calentamiento)
   useEffect(() => {
     if (sePuedeRetomar && !cancelado.current) guardarEnCurso(id, datosEnCurso())
   }, [
@@ -378,6 +389,7 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
   }
 
   function alumnoYaEmpezo() {
+    if (funcionalEmpezada.current) return true
     const inicial = estadoInicial.current
     const actual = estadoActual.current
     return (
@@ -403,13 +415,14 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
       hoy,
       ahora: Date.now(),
       modoPrevia,
-      enCurso: modoPrevia ? null : leerEnCurso(id, hoy),
+      enCurso: modoPrevia || esRutinaFuncional(datos) ? null : leerEnCurso(id, hoy),
       vistaCompleta: parametros.get('vista') === 'completa',
     })
     if (!modoPrevia) {
       setAnteriorPorEjercicio(inicio.anteriores)
       setMejorTiempo(inicio.mejorTiempo)
     }
+    setSesiones(historialSesiones)
     setRutina(inicio.rutina)
     setEjercicios(inicio.ejercicios)
     setSugerencias(inicio.sugerencias)
@@ -837,6 +850,29 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
           )}
         </div>
       </div>
+    )
+  }
+
+  if (funcional) {
+    return (
+      <EntrenarFuncional
+        key={`${rutina.id}-${formaDeBloques(bloques)}`}
+        rutina={rutina}
+        ejercicios={ejercicios}
+        usuarioId={usuarioId}
+        sesiones={sesiones}
+        hoy={hoy}
+        modoPrevia={modoPrevia}
+        avisoPrevia={avisoPrevia}
+        mirar={parametros.get('vista') === 'completa'}
+        onEmpezo={() => {
+          funcionalEmpezada.current = true
+        }}
+        onVolver={volverAtras}
+        onIrAlInicio={(opciones) =>
+          navigate('/inicio', opciones?.reemplazar ? { replace: true } : undefined)
+        }
+      />
     )
   }
 
