@@ -13,6 +13,7 @@ import {
   mejoresMarcas,
   sumarSerieAMarca,
 } from './records.js'
+import { esPorTiempo } from './porTiempo.js'
 import { ejerciciosDeLaSemana, sugerenciaParaHoy } from './ciclos.js'
 
 // Cálculos de la pantalla de entrenar (pages/RutinaDetalle.jsx) que no
@@ -120,6 +121,8 @@ export function prepararEntrenamiento({
       reloj: retomado.reloj,
       pausa: retomado.pausa,
       fase: enFinal ? 'final' : 'entrenando',
+      esfuerzo: guardadoEnCurso.esfuerzo || null,
+      comentario: guardadoEnCurso.comentario || '',
       visible: Math.min(guardadoEnCurso.visible || 0, Math.max(0, lista.length - 1)),
       records: guardadoEnCurso.records || 0,
       ejerciciosConRecord: guardadoEnCurso.ejerciciosConRecord || [],
@@ -171,6 +174,35 @@ export function mismaForma(guardadas, iniciales) {
         ),
     )
   )
+}
+
+// --- Lo que se guarda ----------------------------------------------------------
+
+// El detalle del entrenamiento ("sesiones.detalle"): las series efectivas
+// en "series" (de ahí salen los récords y las gráficas) y las de
+// calentamiento aparte, en "calentamiento".
+export function detalleDeEntrenamiento(ejercicios, series) {
+  // "fallo" solo se guarda en las series que llegaron al fallo.
+  const aGuardar = (fila) => ({
+    kg: fila.kg,
+    reps: fila.reps,
+    hecha: fila.hecha,
+    ...(fila.hecha && fila.fallo ? { fallo: true } : {}),
+  })
+  return ejercicios.map((ejercicio, exIndex) => {
+    const filas = series[exIndex]
+    const calentamiento = filas.filter(esSerieDeCalentamiento).map(aGuardar)
+    return {
+      ejercicio_id: ejercicio.ejercicio_id,
+      nombre: ejercicio.ejercicios?.nombre || '',
+      metodo: ejercicio.metodo || 'normal',
+      series: filas.filter((fila) => !esSerieDeCalentamiento(fila)).map(aGuardar),
+      ...(calentamiento.length ? { calentamiento } : {}),
+      // "por_tiempo" solo en los ejercicios por tiempo (sus "reps" son
+      // segundos).
+      ...(esPorTiempo(ejercicio) ? { por_tiempo: true } : {}),
+    }
+  })
 }
 
 // --- Mientras entrena ------------------------------------------------------------

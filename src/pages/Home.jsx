@@ -38,12 +38,15 @@ import { minutosDeRutinaFuncional, sonEjerciciosFuncionales } from '../utils/blo
 import { textoDuracionCalentamiento } from '../utils/calentamiento.js'
 import {
   borrarEnCurso,
+  borrarOlvidado,
   entrenamientosEnCursoDeHoy,
   resumenEnCurso,
 } from '../utils/entrenamientoEnCurso.js'
+import { guardarOlvidado, recuperarOlvidados } from '../services/entrenamientosOlvidados.js'
 import { mostrarAviso } from '../services/avisos.js'
 import MensajeDelDia from '../components/MensajeDelDia.jsx'
 import RachaSemanas from '../components/RachaSemanas.jsx'
+import TarjetaOlvidado from '../components/inicio/TarjetaOlvidado.jsx'
 import CarruselAvisos from '../components/inicio/CarruselAvisos.jsx'
 import CampanaAvisos from '../components/inicio/CampanaAvisos.jsx'
 import {
@@ -111,6 +114,8 @@ export default function Home() {
   const [datos, setDatos] = useState(guardado?.inicio || null)
   const [sesiones, setSesiones] = useState(guardado?.historial.sesiones || [])
   const [sinConexion, setSinConexion] = useState(false)
+  // Un entrenamiento de otro día que quedó a medias y sin guardar.
+  const [olvidado, setOlvidado] = useState(null)
   // Sirve solo para volver a dibujar Inicio cuando se cancela el
   // entrenamiento a medias (está guardado en el celular, no en un estado).
   const [, setEnCursoCancelados] = useState(0)
@@ -155,8 +160,43 @@ export default function Home() {
     if (!inicio.sinConexion && inicio.acceso?.acceso !== false) {
       precargarRutinasSinConexion(usuario.id)
     }
+    revisarOlvidados(usuario.id, historial)
     // Deja descargadas las pantallas que se abren desde acá (Medidas…).
     precargarPantallas('cliente')
+  }
+
+  // Lo que entrenó y no guardó: lo terminado se guarda solo; lo que quedó a
+  // medias se le pregunta (services/entrenamientosOlvidados.js).
+  async function revisarOlvidados(id, historial) {
+    const { guardados, aMedias } = await recuperarOlvidados(id, historial, obtenerFechaHoyISO())
+    setOlvidado(aMedias)
+    if (guardados.length) avisarGuardado(id, guardados[guardados.length - 1])
+  }
+
+  function avisarGuardado(id, { datos: entreno }) {
+    setSesiones(historialGuardado(id)?.sesiones || [])
+    mostrarAviso(`Guardamos tu entrenamiento del ${textoFechaCorta(entreno.fecha)}`)
+  }
+
+  async function guardarElOlvidado() {
+    if (!(await guardarOlvidado(usuarioId, olvidado))) {
+      mostrarAviso('No pudimos guardarlo. Probá de nuevo.', 'error')
+      return
+    }
+    avisarGuardado(usuarioId, olvidado)
+    setOlvidado(null)
+  }
+
+  async function descartarElOlvidado() {
+    const seguro = await confirmar({
+      titulo: '¿Descartar ese entrenamiento?',
+      texto: 'Lo que habías hecho no queda guardado.',
+      confirmar: 'Sí, descartar',
+      cancelar: 'No, dejarlo',
+    })
+    if (!seguro) return
+    borrarOlvidado(olvidado)
+    setOlvidado(null)
   }
 
   function cerrarBienvenida() {
@@ -310,6 +350,16 @@ export default function Home() {
       <MensajeDelDia activo={!cargando && !cuentaPendiente && !cuentaDeBaja} />
 
       <CarruselAvisos avisos={avisosDelCarrusel} onCerrar={ocultarAvisos} />
+
+      {olvidado && (
+        <section className="inicio-hoy">
+          <TarjetaOlvidado
+            olvidado={olvidado}
+            onGuardar={guardarElOlvidado}
+            onDescartar={descartarElOlvidado}
+          />
+        </section>
+      )}
 
       <section className="inicio-hoy">
         {cuentaDeBaja ? (

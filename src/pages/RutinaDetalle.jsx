@@ -77,6 +77,7 @@ import { esPorTiempo, pasoDeSegundos, textoDeSerie } from '../utils/porTiempo.js
 import { esRecordDeTiempo, recordDeSerie, sumarSerieAMarca } from '../utils/records.js'
 import { semanaDelCiclo } from '../utils/ciclos.js'
 import {
+  detalleDeEntrenamiento,
   huella,
   prepararEntrenamiento,
   textoDeRecord,
@@ -199,7 +200,7 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
   // Entró solo a mirar la rutina (desde "Mis rutinas"): hasta que toca
   // "Empezar entrenamiento" no arranca nada.
   const [soloMirando, setSoloMirando] = useState(parametros.get('vista') === 'completa')
-  // Tocó "Cancelar entrenamiento": al salir ya no se guarda nada.
+  // Canceló o ya guardó: al salir no se deja nada para retomar.
   const cancelado = useRef(false)
 
   const [fase, setFase] = useState('entrenando')
@@ -298,6 +299,9 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
     visible,
     records,
     ejerciciosConRecord,
+    fase,
+    esfuerzo,
+    comentario,
     sePuedeRetomar,
   ])
 
@@ -305,6 +309,10 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
     return {
       fecha: hoy,
       nombre: rutina?.nombre || '',
+      clienteId: usuarioId,
+      detalle: detalleDeEntrenamiento(ejercicios, series),
+      esfuerzo,
+      comentario,
       series,
       calentamiento,
       enCalentamiento,
@@ -435,6 +443,8 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
     if (inicio.retomado) {
       setFase(inicio.fase)
       setRecords(inicio.records)
+      setEsfuerzo(inicio.esfuerzo)
+      setComentario(inicio.comentario)
       setEjerciciosConRecord(inicio.ejerciciosConRecord)
       // Ya está entrenando: no es "solo mirar".
       setSoloMirando(false)
@@ -722,8 +732,7 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
       cancelar: 'Seguir entrenando',
     })
     if (!seguro) return
-    cancelado.current = true
-    borrarEnCurso(id)
+    dejarDeRetomar()
     navigate('/inicio', { replace: true })
   }
 
@@ -733,6 +742,13 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
     setSoloMirando(false)
     if (!enCalentamiento) iniciarReloj()
     setVistaGeneral(false)
+  }
+
+  // Ya no hay nada que retomar: el entrenamiento se canceló o quedó anotado
+  // para enviarse (si cierra la app mientras se envía, no lo pide de nuevo).
+  function dejarDeRetomar() {
+    cancelado.current = true
+    borrarEnCurso(id)
   }
 
   async function finalizar() {
@@ -747,29 +763,6 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
       setErrorAlGuardar(true)
       return
     }
-    // Las series efectivas en "series" (de ahí salen los récords y las
-    // gráficas) y las de calentamiento aparte, en "calentamiento".
-    const detalle = ejercicios.map((ejercicio, exIndex) => {
-      // "fallo" solo se guarda en las series que llegaron al fallo.
-      const aGuardar = (fila) => ({
-        kg: fila.kg,
-        reps: fila.reps,
-        hecha: fila.hecha,
-        ...(fila.hecha && fila.fallo ? { fallo: true } : {}),
-      })
-      // "por_tiempo" solo se guarda en los ejercicios por tiempo (sus
-      // "reps" son segundos).
-      const filas = series[exIndex]
-      const calentamiento = filas.filter(esSerieDeCalentamiento).map(aGuardar)
-      return {
-        ejercicio_id: ejercicio.ejercicio_id,
-        nombre: ejercicio.ejercicios?.nombre || '',
-        metodo: ejercicio.metodo || 'normal',
-        series: filas.filter((fila) => !esSerieDeCalentamiento(fila)).map(aGuardar),
-        ...(calentamiento.length ? { calentamiento } : {}),
-        ...(esPorTiempo(ejercicio) ? { por_tiempo: true } : {}),
-      }
-    })
     const fila = nuevaFilaDeEntrenamiento({
       cliente_id: clienteId,
       rutina_id: rutina.id,
@@ -778,9 +771,9 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
       comentario: comentario.trim() || null,
       // Cuánto duró, sin las pausas (el tiempo ya está frenado en el final).
       duracion_seg: Math.round(segundosDeReloj(reloj, Date.now())),
-      detalle,
+      detalle: detalleDeEntrenamiento(ejercicios, series),
     })
-    const resultado = await guardarEntrenamiento(fila)
+    const resultado = await guardarEntrenamiento(fila, { alAnotar: dejarDeRetomar })
     setGuardando(false)
     if (resultado === NO_GUARDADO) {
       // Sigue en el final (y guardado como "en curso"): puede reintentar.
@@ -790,7 +783,6 @@ export default function RutinaDetalle({ modoPrevia = false, tipo = 'rutina' }) {
     // Enviado o guardado en el celular: en los dos casos ya no se pierde.
     setPendienteDeEnvio(resultado === EN_COLA)
     setSesionGuardadaId(fila.id)
-    borrarEnCurso(id)
     setFase('guardado')
   }
 

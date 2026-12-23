@@ -481,6 +481,25 @@ subirlas. Ficha del cliente → Rutinas → "Rutinas en Excel"
 - **`.gitignore`** (claves, `node_modules`, `dist`) y **`.env.example`**
   (modelo de las variables, sin claves).
 
+## Entrenamientos que quedaron sin guardar (diciembre 2026)
+
+Lo que el alumno va haciendo se anota en su celular, pero solo llega a la
+base al tocar "Guardar entrenamiento". Si no lo tocaba, al otro día
+desaparecía. Ahora, al abrir el Inicio
+(`src/services/entrenamientosOlvidados.js`):
+
+- **Había llegado al final**: se guarda solo, con la fecha en que lo hizo (al
+  otro día, o después de 2 horas en el final). Conserva el esfuerzo y el
+  comentario.
+- **Quedó a medias**: tarjeta "Te quedó sin guardar" para guardarlo o
+  descartarlo (`components/inicio/TarjetaOlvidado.jsx`).
+- Empezar de nuevo la misma rutina ya no pisa lo que no se guardó. Se
+  recuperan los de hasta 30 días, también los de antes de este cambio.
+
+Además, el entrenamiento recién enviado se suma al historial del celular en
+el momento: con mala señal, el Inicio decía que no había entrenado. Pruebas:
+`pruebas/olvidados.test.js`.
+
 ## Entrenamiento funcional: AMRAP, EMOM y TABATA (SQL 045, diciembre 2026)
 
 Una rutina (o plantilla) puede ser **en sala** (musculación, como siempre) o

@@ -122,8 +122,8 @@ export default function EntrenarFuncional({
   const [vista, setVista] = useState(mirar && !inicio.retomado)
   const [soloMirando, setSoloMirando] = useState(mirar && !inicio.retomado)
 
-  const [esfuerzo, setEsfuerzo] = useState(null)
-  const [comentario, setComentario] = useState('')
+  const [esfuerzo, setEsfuerzo] = useState(inicio.esfuerzo || null)
+  const [comentario, setComentario] = useState(inicio.comentario || '')
   const [guardando, setGuardando] = useState(false)
   const [errorAlGuardar, setErrorAlGuardar] = useState(false)
   const [pendienteDeEnvio, setPendienteDeEnvio] = useState(false)
@@ -200,6 +200,10 @@ export default function EntrenarFuncional({
       fecha: hoy,
       nombre: rutina.nombre || '',
       unidad: 'bloques',
+      clienteId: usuarioId,
+      detalle: detalleParaGuardar(bloques, estado),
+      esfuerzo,
+      comentario,
       series: seriesDeBloques(estado),
       forma,
       funcional: estado,
@@ -212,7 +216,17 @@ export default function EntrenarFuncional({
   }
   useEffect(() => {
     if (sePuedeRetomar && !cancelado.current) guardarEnCurso(rutina.id, datosEnCurso())
-  }, [estado, calentamiento, enCalentamiento, reloj, pausa, fase, sePuedeRetomar])
+  }, [
+    estado,
+    calentamiento,
+    enCalentamiento,
+    reloj,
+    pausa,
+    fase,
+    esfuerzo,
+    comentario,
+    sePuedeRetomar,
+  ])
 
   // Si sale con "atrás", queda en pausa (el tiempo de afuera no cuenta).
   const alSalir = useRef(null)
@@ -271,8 +285,7 @@ export default function EntrenarFuncional({
       cancelar: 'Seguir entrenando',
     })
     if (!seguro) return
-    cancelado.current = true
-    borrarEnCurso(rutina.id)
+    dejarDeRetomar()
     onIrAlInicio({ reemplazar: true })
   }
 
@@ -343,6 +356,12 @@ export default function EntrenarFuncional({
 
   // --- Guardar ---
 
+  // Se canceló o quedó anotado para enviarse: no hay nada que retomar.
+  function dejarDeRetomar() {
+    cancelado.current = true
+    borrarEnCurso(rutina.id)
+  }
+
   async function guardar() {
     if (modoPrevia || guardando) return
     setGuardando(true)
@@ -362,7 +381,7 @@ export default function EntrenarFuncional({
       duracion_seg: Math.round(segundosDeReloj(reloj, Date.now())),
       detalle: detalleParaGuardar(bloques, estado),
     })
-    const resultado = await guardarEntrenamiento(fila)
+    const resultado = await guardarEntrenamiento(fila, { alAnotar: dejarDeRetomar })
     setGuardando(false)
     if (resultado === NO_GUARDADO) {
       setErrorAlGuardar(true)
@@ -370,7 +389,6 @@ export default function EntrenarFuncional({
     }
     setPendienteDeEnvio(resultado === EN_COLA)
     setSesionGuardadaId(fila.id)
-    borrarEnCurso(rutina.id)
     setFase('guardado')
   }
 

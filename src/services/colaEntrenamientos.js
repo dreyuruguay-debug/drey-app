@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient.js'
 import { conLimiteDeTiempo, esErrorDeRed, obtenerUsuarioActual, sinSenal } from './sesion.js'
 import { guardarJSON, leerJSON, nuevoId } from '../utils/almacenLocal.js'
+import { borrarCopias, guardarCopia, leerCopia } from './copiaLocal.js'
 import { reportarError } from './errores.js'
 
 // Envío de los entrenamientos terminados ("Guardar entrenamiento").
@@ -189,10 +190,25 @@ function enviarUno(item) {
   return envio
 }
 
+// Deja el entrenamiento recién enviado en el historial del celular. Si no,
+// con mala señal el Inicio seguía mostrando el historial de antes y
+// parecía que no se había guardado. (Al volver a bajarlo del servidor
+// queda el de la base, que es el mismo: tienen el mismo id.)
+function sumarAlHistorial(fila) {
+  const historial = leerCopia(fila.cliente_id, 'historial')
+  if (!Array.isArray(historial) || historial.some((sesion) => sesion.id === fila.id)) return
+  guardarCopia(
+    fila.cliente_id,
+    'historial',
+    [...historial, fila].sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0)),
+  )
+}
+
 async function intentarEnvio(item) {
   const id = item.fila.id
   const { error, fila } = await insertar(item.fila)
   if (!error) {
+    sumarAlHistorial(fila)
     sacarDeLaCola(id)
     return true
   }
@@ -222,10 +238,20 @@ async function intentarEnvio(item) {
 
 // Guarda un entrenamiento terminado. Devuelve ENVIADO, EN_COLA o
 // NO_GUARDADO (ver arriba).
-export async function guardarEntrenamiento(fila) {
+//   alAnotar(): se llama apenas queda anotado en el celular, antes de
+//   enviarlo.
+export async function guardarEntrenamiento(fila, { alAnotar } = {}) {
   const item = { fila, intentos: 0, creadoEn: Date.now() }
   // 1) Primero en el celular: desde acá ya no se pierde.
-  const anotado = guardarCola([...leerCola().filter((otro) => otro.fila.id !== fila.id), item])
+  const cola = [...leerCola().filter((otro) => otro.fila.id !== fila.id), item]
+  let anotado = guardarCola(cola)
+  if (!anotado) {
+    // Memoria llena: el entrenamiento importa más que las copias de las
+    // rutinas (se vuelven a bajar solas).
+    borrarCopias(fila.cliente_id, 'rutina-')
+    anotado = guardarCola(cola)
+  }
+  if (anotado) alAnotar?.()
 
   // 2) Después, a la base.
   if (await enviarUno(item)) return ENVIADO
